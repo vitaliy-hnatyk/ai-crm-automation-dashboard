@@ -1,0 +1,55 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: ai_crm_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: crm_user
+      POSTGRES_PASSWORD: crm_password
+      POSTGRES_DB: crm_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    container_name: ai_crm_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ai_crm_backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://crm_user:crm_password@postgres:5432/crm_db
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: replace_with_a_long_random_secret
+      ACCESS_TOKEN_EXPIRE_MINUTES: 1440
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-mock-crm-ai}
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
+      - redis
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ai_crm_frontend
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: http://localhost:8000
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
